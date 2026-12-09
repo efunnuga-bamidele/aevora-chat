@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  release:
+    types: [published] # a release made on github.com also builds and attaches the AppImage
 
 permissions:
   contents: write
@@ -10,7 +12,11 @@ permissions:
 jobs:
   appimage:
     runs-on: ubuntu-22.04 # older glibc = AppImage runs on more distros
+    # A tag push and the release it leads to must not build twice.
+    concurrency:
+      group: release-${{ github.event.release.tag_name || github.ref_name }}
     env:
+      TAG: ${{ github.event.release.tag_name || github.ref_name }}
       QT_QPA_PLATFORM: offscreen
       AEVORA_CHAT_START_URL: about:blank
       QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu
@@ -37,7 +43,7 @@ jobs:
       - name: Tag must match the package version
         run: |
           pkg="v$(python -c 'import aevora_chat; print(aevora_chat.__version__)')"
-          test "$pkg" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != $pkg"; exit 1; }
+          test "$pkg" = "${TAG}" || { echo "tag ${TAG} != $pkg"; exit 1; }
 
       - name: Test before release
         run: QTWEBENGINE_DISABLE_SANDBOX=1 make lint typecheck test
@@ -54,5 +60,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/AevoraChat-*-x86_64.AppImage dist/SHA256SUMS \
-            --title "Aevora Chat ${GITHUB_REF_NAME}" --generate-notes
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/AevoraChat-*-x86_64.AppImage dist/SHA256SUMS --clobber
+          else
+            gh release create "${TAG}" dist/AevoraChat-*-x86_64.AppImage dist/SHA256SUMS \
+              --title "Aevora Chat ${TAG}" --generate-notes
+          fi
