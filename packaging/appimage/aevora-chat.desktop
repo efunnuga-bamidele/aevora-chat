@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Aevora Chat
+GenericName=Messenger
+Comment=Unofficial desktop app for WhatsApp Web
+Exec=aevora-chat
+Icon=aevora-chat
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=chat;messages;whatsapp;
+StartupWMClass=Aevora Chat
