@@ -51,3 +51,21 @@ def test_lock_and_unlock(qtbot: Any) -> None:
 def test_welcome_when_no_accounts(qtbot: Any) -> None:
     win = make_window(qtbot, AppConfig())
     assert win.views.currentWidget() is win.welcome
+
+
+def test_input_on_the_window_counts_as_activity(qtbot: Any) -> None:
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtWidgets import QApplication
+
+    win = make_window(qtbot, AppConfig(accounts=[Account("Personal")]))
+    now = [1000.0]
+    win.idle.clock = lambda: now[0]
+    win.idle.touch()
+    now[0] += 3600
+    assert win.idle.should_lock(10)
+    handle = win.windowHandle()
+    assert handle is not None
+    key = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.KeyboardModifier.NoModifier, "a")
+    QApplication.sendEvent(handle, key)
+    assert not win.idle.should_lock(10)

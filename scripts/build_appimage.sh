@@ -67,30 +67,34 @@ log "Assembling AppDir"
 mkdir -p "$APPDIR/usr/lib" "$APPDIR/usr/share/applications" \
   "$APPDIR/usr/share/icons/hicolor/scalable/apps"
 cp -a "$BUNDLE" "$APPDIR/usr/lib/aevora-chat"
-# Libraries the desktop's graphics drivers (Mesa, VA-API) also load must come from the
-# desktop itself: the driver is newer than our build machine and needs newer copies.
-# Example: Fedora's Intel driver needs CXXABI_1.3.15, which Ubuntu 22.04's libstdc++ lacks,
-# so with ours bundled EGL fails and Qt aborts. Every Linux desktop has these libraries,
-# always backward compatible (AppImage "excludelist" idea). Fontconfig/freetype/expat:
-# a bundled (older) fontconfig cannot parse newer /etc/fonts configs.
-HOST_LIBS=(
-  'libstdc++.so*' 'libgcc_s.so*' 'libgbm.so*' 'libdrm*.so*' 'libz.so*' 'libzstd.so*'
-  'libexpat.so*' 'libfontconfig.so*' 'libfreetype.so*' 'libharfbuzz.so*'
-  'libX11.so*' 'libX11-xcb.so*' 'libXext.so*' 'libXfixes.so*' 'libXau.so*' 'libXdmcp.so*'
-  'libxcb.so*' 'libxcb-glx.so*' 'libxcb-dri2.so*' 'libxcb-dri3.so*' 'libxcb-present.so*'
-  'libxcb-sync.so*' 'libxcb-shm.so*' 'libxcb-xfixes.so*' 'libxcb-randr.so*' 'libxshmfence.so*'
-  'libwayland-*.so*' 'libEGL*.so*' 'libGL*.so*' 'libva*.so*' 'libvulkan.so*'
-)
+# Keep only what pip's PySide6 wheels and Python themselves bring; every other library
+# comes from the desktop, exactly as when Qt is installed with pip. PyInstaller copies
+# general system libraries from the build machine (Ubuntu 22.04: libstdc++, Mesa's libgbm,
+# glib, NSS, SELinux, systemd, X11...). On newer distributions they clash with the
+# desktop's own copies and drivers: v0.1.0 aborted on Fedora 45 because its Intel driver
+# needs a newer libstdc++, then segfaulted at start with the rest still bundled.
 LIBROOT="$APPDIR/usr/lib/aevora-chat/_internal"
-for pattern in "${HOST_LIBS[@]}"; do
-  find "$LIBROOT" -maxdepth 1 -name "$pattern" -print -delete
-done
-for pattern in 'libstdc++.so*' 'libgcc_s.so*' 'libgbm.so*' 'libz.so*'; do
-  if [[ -n "$(find "$LIBROOT" -name "$pattern" -print -quit)" ]]; then
-    echo "$pattern is still bundled; it would break the desktop's graphics driver" >&2
+KEEP_RE='^(libpython3[.0-9]*\.so.*|libssl\.so.*|libcrypto\.so.*|libffi\.so.*|libsqlite3\.so.*|libbz2\.so.*|liblzma\.so.*|libmpdec\.so.*|libuuid\.so.*'
+# xcb helpers Qt's X11 plugin needs that minimal desktops may lack (graphics drivers never load them)
+KEEP_RE+='|libxcb-(cursor|icccm|image|keysyms|render-util|util)\.so.*|libxkbcommon-x11\.so.*)$'
+removed=0
+while IFS= read -r -d '' lib; do
+  name="$(basename "$lib")"
+  [[ "$name" =~ $KEEP_RE ]] && continue
+  rm -f "$lib"
+  removed=$((removed + 1))
+done < <(find "$LIBROOT" -maxdepth 1 -type f -name 'lib*.so*' -print0)
+rm -f "$LIBROOT"/*.chk  # NSS self-check files of the removed NSS libraries
+log "Removed $removed build-machine libraries; the desktop provides them"
+for pattern in 'libstdc++.so*' 'libgcc_s.so*' 'libgbm.so*' 'libglib-2.0.so*' 'libselinux.so*' 'libnss3.so*'; do
+  if [[ -n "$(find "$LIBROOT" -maxdepth 1 -name "$pattern" -print -quit)" ]]; then
+    echo "$pattern is still bundled; it clashes with the desktop's own copy" >&2
     exit 1
   fi
 done
+# Nothing of the build machine may hide deeper in the bundle either.
+stray="$(find "$LIBROOT" -mindepth 2 -type f -name 'lib*.so*' ! -path '*/PySide6/*' ! -path '*/shiboken6/*' -print -quit)"
+[[ -z "$stray" ]] || { echo "unexpected bundled library: $stray" >&2; exit 1; }
 cp "$ROOT/packaging/appimage/AppRun" "$APPDIR/AppRun"
 cp "$ROOT/packaging/appimage/aevora-chat.desktop" "$APPDIR/aevora-chat.desktop"
 cp "$ROOT/packaging/appimage/aevora-chat.desktop" "$APPDIR/usr/share/applications/"

@@ -125,7 +125,6 @@ def run_gui(minimised: bool = False) -> int:
     icon = app_icon()
     app.setWindowIcon(icon)
     window = MainWindow(cfg, lambda c: c.save(), icon)
-    app.installEventFilter(window)
 
     def sync_autostart() -> None:
         try:

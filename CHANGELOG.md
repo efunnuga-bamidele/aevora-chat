@@ -5,9 +5,12 @@ All notable changes to this project are documented here. Versions follow SemVer.
 ## [0.1.1] — 2026-12-09
 
 ### Fixed
-- Crash on start on newer distributions (seen on Fedora with Intel graphics): the AppImage
-  bundled an older C++ runtime and other system libraries, so the desktop's graphics driver
-  could not load. Those libraries now come from the desktop itself.
+- Crash on start on newer distributions (seen on Fedora 45 with Intel graphics): the AppImage
+  bundled about 115 general system libraries from the build machine (C++ runtime, Mesa's GBM,
+  glib, NSS, SELinux...), so the desktop's graphics driver could not load. The AppImage now
+  keeps only Python and Qt's own libraries; everything else comes from the desktop.
+- Segfault on start whenever an account existed: the idle lock watched every event in the
+  application from Python. It now watches only the app's own window.
 - Update check failed with "certificate verify failed" on Fedora: HTTPS now uses certifi's
   certificate list.
 

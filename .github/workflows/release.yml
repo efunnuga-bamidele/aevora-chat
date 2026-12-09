@@ -55,6 +55,7 @@ jobs:
         run: |
           app=$(ls dist/AevoraChat-*-x86_64.AppImage)
           "$app" --appimage-extract-and-run --version
+          scripts/smoke_appimage.sh "$app"
 
       - name: Publish GitHub release
         env:
