@@ -85,6 +85,9 @@ while IFS= read -r -d '' lib; do
   removed=$((removed + 1))
 done < <(find "$LIBROOT" -maxdepth 1 -type f -name 'lib*.so*' -print0)
 rm -f "$LIBROOT"/*.chk  # NSS self-check files of the removed NSS libraries
+# PyInstaller's QtWebEngine hook also copies NSS's loadable modules; the desktop's NSS must
+# load its own (mixing NSS versions crashes Chromium's certificate store).
+rm -rf "$LIBROOT/nss"
 log "Removed $removed build-machine libraries; the desktop provides them"
 for pattern in 'libstdc++.so*' 'libgcc_s.so*' 'libgbm.so*' 'libglib-2.0.so*' 'libselinux.so*' 'libnss3.so*'; do
   if [[ -n "$(find "$LIBROOT" -maxdepth 1 -name "$pattern" -print -quit)" ]]; then
