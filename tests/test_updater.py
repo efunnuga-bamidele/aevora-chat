@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import ssl
 from pathlib import Path
 
 import pytest
@@ -88,3 +89,28 @@ def test_not_an_appimage_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("APPIMAGE", raising=False)
     with pytest.raises(updater.UpdateError, match="AppImage"):
         updater.install_update(release())
+
+
+def test_https_uses_certifi_ca_list(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The AppImage's OpenSSL cannot find Fedora's CA store; certifi's list must be used."""
+    seen: dict[str, object] = {}
+
+    class _Resp:
+        def __enter__(self) -> _Resp:
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return b"{}"
+
+    def fake_urlopen(req: object, timeout: float, context: object = None) -> _Resp:
+        seen["context"] = context
+        return _Resp()
+
+    monkeypatch.setattr(updater.urllib.request, "urlopen", fake_urlopen)
+    updater._get("https://api.github.com/x")
+    ctx = seen["context"]
+    assert isinstance(ctx, ssl.SSLContext)
+    assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.get_ca_certs()

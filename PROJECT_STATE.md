@@ -1,6 +1,6 @@
 # Project state
 
-**Version:** 0.1.0 · **Status:** first release candidate
+**Version:** 0.1.1 · **Status:** in first use (Fedora 45, KDE Wayland, Intel Raptor Lake)
 
 ## Done
 - Core: config (atomic, private), lock (scrypt, backoff, idle), web rules (origin allow-list,
