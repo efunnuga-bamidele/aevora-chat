@@ -11,6 +11,8 @@ gh pr create --fill && gh pr merge --squash --delete-branch   # after CI is gree
 git switch main && git pull
 git tag vX.Y.Z && git push origin vX.Y.Z    # Release workflow builds + publishes
 ```
+Or on github.com: **Releases → Draft a new release**, new tag `vX.Y.Z` on `main`, **Publish**.
+The Release workflow then builds the AppImage and attaches it (a few minutes).
 Installed copies update themselves within a day (or at next start).
 
 ## Roll back a bad release
