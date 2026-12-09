@@ -54,6 +54,8 @@ def _already_running() -> bool:
 
 def _sandbox_ok(cfg: AppConfig) -> bool:
     """Returns False if the user chose to quit instead of running without the sandbox."""
+    if os.environ.get("QTWEBENGINE_DISABLE_SANDBOX") == "1":
+        return True  # the user (or a test) already chose to run without it
     if running_as_root():
         disable_sandbox_env()  # Chromium cannot sandbox as root
         return True
@@ -125,7 +127,6 @@ def run_gui(minimised: bool = False) -> int:
     icon = app_icon()
     app.setWindowIcon(icon)
     window = MainWindow(cfg, lambda c: c.save(), icon)
-    app.installEventFilter(window)
 
     def sync_autostart() -> None:
         try:

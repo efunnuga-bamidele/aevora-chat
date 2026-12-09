@@ -127,6 +127,14 @@ class MainWindow(QMainWindow):
         if cfg.accounts:
             self.show_account(cfg.accounts[0].id)
         self.apply_theme()
+        # Idle tracking: watch only this window's own QWindow, which receives all of the
+        # user's keyboard and mouse input. Never filter the whole QApplication from Python:
+        # PySide then wraps every QObject an event goes to, including web-engine objects
+        # being torn down, and the app segfaults on start (v0.1.0).
+        self.winId()  # creates the native window so windowHandle() exists
+        handle = self.windowHandle()
+        if handle is not None:
+            handle.installEventFilter(self)
         if cfg.lock.enabled and cfg.lock.pin_hash and cfg.lock.lock_on_start:
             self.lock()
 
