@@ -55,7 +55,6 @@ python3 -m PyInstaller --noconfirm --clean --log-level WARN \
   --specpath "$ROOT/build/pyinstaller" \
   --add-data "$ROOT/src/aevora_chat/resources:aevora_chat/resources" \
   --add-data "$DICTS:qtwebengine_dictionaries" \
-  --collect-all PySide6.QtWebEngineCore \
   --exclude-module tkinter \
   "$ROOT/packaging/entry.py"
 
@@ -68,11 +67,30 @@ log "Assembling AppDir"
 mkdir -p "$APPDIR/usr/lib" "$APPDIR/usr/share/applications" \
   "$APPDIR/usr/share/icons/hicolor/scalable/apps"
 cp -a "$BUNDLE" "$APPDIR/usr/lib/aevora-chat"
-# Use the desktop's own font stack: a bundled (older) fontconfig cannot parse newer
-# /etc/fonts configs and prints warnings; freetype/expat must match it, so they go too.
-# These libraries are present on every Linux desktop (AppImage "excludelist").
-find "$APPDIR/usr/lib/aevora-chat" \( -name 'libfontconfig.so*' -o -name 'libfreetype.so*' \
-  -o -name 'libexpat.so*' \) -print -delete
+# Libraries the desktop's graphics drivers (Mesa, VA-API) also load must come from the
+# desktop itself: the driver is newer than our build machine and needs newer copies.
+# Example: Fedora's Intel driver needs CXXABI_1.3.15, which Ubuntu 22.04's libstdc++ lacks,
+# so with ours bundled EGL fails and Qt aborts. Every Linux desktop has these libraries,
+# always backward compatible (AppImage "excludelist" idea). Fontconfig/freetype/expat:
+# a bundled (older) fontconfig cannot parse newer /etc/fonts configs.
+HOST_LIBS=(
+  'libstdc++.so*' 'libgcc_s.so*' 'libgbm.so*' 'libdrm*.so*' 'libz.so*' 'libzstd.so*'
+  'libexpat.so*' 'libfontconfig.so*' 'libfreetype.so*' 'libharfbuzz.so*'
+  'libX11.so*' 'libX11-xcb.so*' 'libXext.so*' 'libXfixes.so*' 'libXau.so*' 'libXdmcp.so*'
+  'libxcb.so*' 'libxcb-glx.so*' 'libxcb-dri2.so*' 'libxcb-dri3.so*' 'libxcb-present.so*'
+  'libxcb-sync.so*' 'libxcb-shm.so*' 'libxcb-xfixes.so*' 'libxcb-randr.so*' 'libxshmfence.so*'
+  'libwayland-*.so*' 'libEGL*.so*' 'libGL*.so*' 'libva*.so*' 'libvulkan.so*'
+)
+LIBROOT="$APPDIR/usr/lib/aevora-chat/_internal"
+for pattern in "${HOST_LIBS[@]}"; do
+  find "$LIBROOT" -maxdepth 1 -name "$pattern" -print -delete
+done
+for pattern in 'libstdc++.so*' 'libgcc_s.so*' 'libgbm.so*' 'libz.so*'; do
+  if [[ -n "$(find "$LIBROOT" -name "$pattern" -print -quit)" ]]; then
+    echo "$pattern is still bundled; it would break the desktop's graphics driver" >&2
+    exit 1
+  fi
+done
 cp "$ROOT/packaging/appimage/AppRun" "$APPDIR/AppRun"
 cp "$ROOT/packaging/appimage/aevora-chat.desktop" "$APPDIR/aevora-chat.desktop"
 cp "$ROOT/packaging/appimage/aevora-chat.desktop" "$APPDIR/usr/share/applications/"

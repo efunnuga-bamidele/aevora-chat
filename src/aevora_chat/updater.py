@@ -10,11 +10,14 @@ import hashlib
 import json
 import os
 import re
+import ssl
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+import certifi
 
 from aevora_chat import REPO, __version__
 
@@ -70,6 +73,12 @@ def parse_release(data: dict[str, object]) -> Release:
     )
 
 
+def tls_context() -> ssl.SSLContext:
+    """Verify HTTPS with certifi's CA list: the bundled OpenSSL cannot find the system's
+    certificates on every distribution (e.g. Fedora keeps them in /etc/pki)."""
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 def _get(url: str) -> bytes:
     req = urllib.request.Request(
         url,
@@ -78,7 +87,7 @@ def _get(url: str) -> bytes:
             "Accept": "application/vnd.github+json",
         },
     )
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+    with urllib.request.urlopen(req, timeout=TIMEOUT, context=tls_context()) as resp:
         return bytes(resp.read())
 
 
@@ -125,6 +134,7 @@ def install_update(
         lambda url: urllib.request.urlopen(
             urllib.request.Request(url, headers={"User-Agent": f"AevoraChat/{__version__}"}),
             timeout=TIMEOUT,
+            context=tls_context(),
         )
     )
     try:

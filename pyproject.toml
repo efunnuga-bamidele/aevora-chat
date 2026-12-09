@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aevora-chat"
-version = "0.1.0"
+version = "0.1.1"
 description = "Unofficial desktop app for WhatsApp Web on Linux: multiple accounts, tray, app lock."
 readme = "README.md"
 license = { text = "MIT" }
@@ -13,6 +13,7 @@ requires-python = ">=3.11"
 dependencies = [
     "PySide6-Essentials>=6.8",
     "PySide6-WebEngine>=6.8",
+     "certifi>=2024.2.2",
     "tomli-w>=1.0",
 ]
 
