@@ -12,7 +12,7 @@ permissions:
 jobs:
   appimage:
     runs-on: ubuntu-22.04 # older glibc = AppImage runs on more distros
-    # A tag push and the release it leads to must not build twice.
+    # A tag push and the release made from it never build at the same time.
     concurrency:
       group: release-${{ github.event.release.tag_name || github.ref_name }}
     env:
